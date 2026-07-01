@@ -1,0 +1,166 @@
+import tkinter as tk
+from tkinter import ttk, scrolledtext
+import math
+
+def is_prime(n):
+    if n < 2: return False
+    for i in range(2, int(math.sqrt(n))+1):
+        if n % i == 0: return False
+    return True
+
+def gcd(a,b):
+    while b: a,b = b,a%b
+    return a
+
+def mod_inverse(a,m):
+    a %= m
+    for x in range(1,m):
+        if (a*x)%m==1: return x
+    return None
+
+def mod_pow(b,e,m):
+    r=1
+    while e:
+        if e&1: r=(r*b)%m
+        b=(b*b)%m
+        e>>=1
+    return r
+
+class CryptoApp:
+    def __init__(self, root):
+        self.root=root
+        root.title("Криптография")
+        root.geometry("850x650")
+        root.configure(bg='#1a1a1a')
+        s=ttk.Style()
+        s.configure('TNotebook', background='#1a1a1a', borderwidth=0)
+        s.configure('TNotebook.Tab', background='#2d2d2d', foreground='white', padding=[20,8], font=('Arial',11,'bold'))
+        s.map('TNotebook.Tab', background=[('selected','#404040')])
+        mf=tk.Frame(root,bg='#1a1a1a')
+        mf.pack(fill=tk.BOTH,expand=True,padx=10,pady=10)
+        nb=ttk.Notebook(mf)
+        nb.pack(fill=tk.BOTH,expand=True)
+        self.rsa_tab=tk.Frame(nb,bg='#1a1a1a')
+        nb.add(self.rsa_tab,text="RSA")
+        self.dh_tab=tk.Frame(nb,bg='#1a1a1a')
+        nb.add(self.dh_tab,text="Diffie-Hellman")
+        self.setup_rsa()
+        self.setup_dh()
+    
+    def setup_rsa(self):
+        c=tk.Frame(self.rsa_tab,bg='#1a1a1a')
+        c.pack(fill=tk.BOTH,expand=True,padx=15,pady=15)
+        tk.Label(c,text="RSA",font=('Arial',14,'bold'),bg='#1a1a1a',fg='#00ff88').pack(anchor='w',pady=(0,15))
+        f1=tk.LabelFrame(c,text="1. Ключи",font=('Arial',10,'bold'),bg='#1a1a1a',fg='white',relief=tk.GROOVE,borderwidth=2)
+        f1.pack(fill=tk.X,pady=(0,10))
+        pf=tk.Frame(f1,bg='#1a1a1a')
+        pf.pack(pady=8,padx=10,anchor='w')
+        tk.Label(pf,text="P:",bg='#1a1a1a',fg='white').pack(side=tk.LEFT,padx=(0,5))
+        self.rsa_p=tk.Entry(pf,width=10,bg='#2d2d2d',fg='white',insertbackground='white',relief=tk.FLAT)
+        self.rsa_p.pack(side=tk.LEFT,padx=(0,20))
+        self.rsa_p.insert(0,"5")
+        tk.Label(pf,text="Q:",bg='#1a1a1a',fg='white').pack(side=tk.LEFT,padx=(0,5))
+        self.rsa_q=tk.Entry(pf,width=10,bg='#2d2d2d',fg='white',insertbackground='white',relief=tk.FLAT)
+        self.rsa_q.pack(side=tk.LEFT)
+        self.rsa_q.insert(0,"7")
+        f2=tk.LabelFrame(c,text="2. Сообщение",font=('Arial',10,'bold'),bg='#1a1a1a',fg='white',relief=tk.GROOVE,borderwidth=2)
+        f2.pack(fill=tk.X,pady=(0,10))
+        mf=tk.Frame(f2,bg='#1a1a1a')
+        mf.pack(pady=8,padx=10,anchor='w')
+        tk.Label(mf,text="Текст:",bg='#1a1a1a',fg='white').pack(side=tk.LEFT,padx=(0,5))
+        self.rsa_msg=tk.Entry(mf,width=30,bg='#2d2d2d',fg='white',insertbackground='white',relief=tk.FLAT)
+        self.rsa_msg.pack(side=tk.LEFT)
+        self.rsa_msg.insert(0,"Привет")
+        bf=tk.Frame(f2,bg='#1a1a1a')
+        bf.pack(pady=8)
+        tk.Button(bf,text="Шифровать",command=self.rsa_calc,bg='#0055aa',fg='white',font=('Arial',10,'bold'),relief=tk.FLAT,padx=20,pady=8).pack()
+        f3=tk.LabelFrame(c,text="3. Результат",font=('Arial',10,'bold'),bg='#1a1a1a',fg='white',relief=tk.GROOVE,borderwidth=2)
+        f3.pack(fill=tk.BOTH,expand=True)
+        self.rsa_res=scrolledtext.ScrolledText(f3,bg='#0d0d0d',fg='#00ff88',font=('Consolas',10),insertbackground='white',relief=tk.FLAT,height=12)
+        self.rsa_res.pack(fill=tk.BOTH,expand=True,padx=5,pady=5)
+        self.rsa_res.insert(tk.END,"Открытый ключ (e, n): (5, 35)\nЗакрытый ключ (d, n): (5, 35)\nЗашифрованный код: [10, 33, 25, 19, 27, 10]\nРасшифрованный текст: ")
+    
+    def rsa_calc(self):
+        try:
+            p,q=int(self.rsa_p.get()),int(self.rsa_q.get())
+            if not is_prime(p) or not is_prime(q):
+                self.rsa_res.insert(tk.END,"\nОшибка: нужны простые числа\n"); return
+            n=p*q; phi=(p-1)*(q-1)
+            e=5
+            while gcd(e,phi)!=1: e+=2
+            d=mod_inverse(e,phi)
+            if d is None: self.rsa_res.insert(tk.END,"\nОшибка\n"); return
+            msg=self.rsa_msg.get()
+            enc=[mod_pow(ord(c),e,n) for c in msg]
+            dec=''.join(chr(mod_pow(x,d,n)) for x in enc)
+            self.rsa_res.delete(1.0,tk.END)
+            self.rsa_res.insert(tk.END,f"Открытый ключ (e, n): ({e}, {n})\nЗакрытый ключ (d, n): ({d}, {n})\nЗашифрованный код: {enc}\nРасшифрованный текст: {dec}\n")
+        except: self.rsa_res.insert(tk.END,"\nОшибка\n")
+    
+    def setup_dh(self):
+        c=tk.Frame(self.dh_tab,bg='#1a1a1a')
+        c.pack(fill=tk.BOTH,expand=True,padx=15,pady=15)
+        tk.Label(c,text="Diffie-Hellman",font=('Arial',14,'bold'),bg='#1a1a1a',fg='#00ff88').pack(anchor='w',pady=(0,15))
+        f1=tk.LabelFrame(c,text="1. Параметры",font=('Arial',10,'bold'),bg='#1a1a1a',fg='white',relief=tk.GROOVE,borderwidth=2)
+        f1.pack(fill=tk.X,pady=(0,10))
+        pf=tk.Frame(f1,bg='#1a1a1a')
+        pf.pack(pady=8,padx=10,anchor='w')
+        tk.Label(pf,text="p:",bg='#1a1a1a',fg='white').pack(side=tk.LEFT,padx=(0,5))
+        self.dh_p=tk.Entry(pf,width=10,bg='#2d2d2d',fg='white',insertbackground='white',relief=tk.FLAT)
+        self.dh_p.pack(side=tk.LEFT,padx=(0,20))
+        self.dh_p.insert(0,"23")
+        tk.Label(pf,text="g:",bg='#1a1a1a',fg='white').pack(side=tk.LEFT,padx=(0,5))
+        self.dh_g=tk.Entry(pf,width=10,bg='#2d2d2d',fg='white',insertbackground='white',relief=tk.FLAT)
+        self.dh_g.pack(side=tk.LEFT)
+        self.dh_g.insert(0,"5")
+        f2=tk.LabelFrame(c,text="2. Абонент 1",font=('Arial',10,'bold'),bg='#1a1a1a',fg='white',relief=tk.GROOVE,borderwidth=2)
+        f2.pack(fill=tk.X,pady=(0,10))
+        af=tk.Frame(f2,bg='#1a1a1a')
+        af.pack(pady=8,padx=10,anchor='w')
+        tk.Label(af,text="a:",bg='#1a1a1a',fg='white').pack(side=tk.LEFT,padx=(0,5))
+        self.dh_a=tk.Entry(af,width=10,bg='#2d2d2d',fg='white',insertbackground='white',relief=tk.FLAT)
+        self.dh_a.pack(side=tk.LEFT,padx=(0,20))
+        self.dh_a.insert(0,"6")
+        tk.Label(af,text="A:",bg='#1a1a1a',fg='white').pack(side=tk.LEFT,padx=(0,5))
+        self.dh_A=tk.Entry(af,width=10,bg='#2d2d2d',fg='white',insertbackground='white',relief=tk.FLAT)
+        self.dh_A.pack(side=tk.LEFT)
+        self.dh_A.insert(0,"8")
+        f3=tk.LabelFrame(c,text="3. Абонент 2",font=('Arial',10,'bold'),bg='#1a1a1a',fg='white',relief=tk.GROOVE,borderwidth=2)
+        f3.pack(fill=tk.X,pady=(0,10))
+        bf=tk.Frame(f3,bg='#1a1a1a')
+        bf.pack(pady=8,padx=10,anchor='w')
+        tk.Label(bf,text="b:",bg='#1a1a1a',fg='white').pack(side=tk.LEFT,padx=(0,5))
+        self.dh_b=tk.Entry(bf,width=10,bg='#2d2d2d',fg='white',insertbackground='white',relief=tk.FLAT)
+        self.dh_b.pack(side=tk.LEFT,padx=(0,20))
+        self.dh_b.insert(0,"15")
+        tk.Label(bf,text="B:",bg='#1a1a1a',fg='white').pack(side=tk.LEFT,padx=(0,5))
+        self.dh_B=tk.Entry(bf,width=10,bg='#2d2d2d',fg='white',insertbackground='white',relief=tk.FLAT)
+        self.dh_B.pack(side=tk.LEFT)
+        self.dh_B.insert(0,"19")
+        bf2=tk.Frame(c,bg='#1a1a1a')
+        bf2.pack(fill=tk.X,pady=(0,10))
+        tk.Button(bf2,text="Обмен ключами",command=self.dh_calc,bg='#0055aa',fg='white',font=('Arial',10,'bold'),relief=tk.FLAT,padx=20,pady=8).pack()
+        f4=tk.LabelFrame(c,text="4. Результат",font=('Arial',10,'bold'),bg='#1a1a1a',fg='white',relief=tk.GROOVE,borderwidth=2)
+        f4.pack(fill=tk.BOTH,expand=True)
+        self.dh_res=scrolledtext.ScrolledText(f4,bg='#0d0d0d',fg='#00ff88',font=('Consolas',10),insertbackground='white',relief=tk.FLAT,height=8)
+        self.dh_res.pack(fill=tk.BOTH,expand=True,padx=5,pady=5)
+        self.dh_res.insert(tk.END,"Ключ (K_a = B^a mod p): 2\nКлюч (K_b = A^b mod p): 2\n\nУспех! Общий секретный ключ успешно сформирован.\n")
+    
+    def dh_calc(self):
+        try:
+            p,g=int(self.dh_p.get()),int(self.dh_g.get())
+            a,b=int(self.dh_a.get()),int(self.dh_b.get())
+            A,B=int(self.dh_A.get()),int(self.dh_B.get())
+            Ka,Kb=mod_pow(B,a,p),mod_pow(A,b,p)
+            self.dh_res.delete(1.0,tk.END)
+            if mod_pow(g,a,p)!=A: self.dh_res.insert(tk.END,f"Предупреждение: A не совпадает\n")
+            if mod_pow(g,b,p)!=B: self.dh_res.insert(tk.END,f"Предупреждение: B не совпадает\n")
+            self.dh_res.insert(tk.END,f"Ключ (K_a = B^a mod p): {Ka}\nКлюч (K_b = A^b mod p): {Kb}\n")
+            self.dh_res.insert(tk.END,f"\n{'Успех! Общий секретный ключ успешно сформирован.' if Ka==Kb else 'Ошибка! Ключи не совпадают.'}\n")
+            if Ka==Kb: self.dh_res.insert(tk.END,f"Общий секрет: {Ka}\n")
+        except: self.dh_res.insert(tk.END,"\nОшибка\n")
+
+if __name__=="__main__":
+    root=tk.Tk()
+    CryptoApp(root)
+    root.mainloop()
